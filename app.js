@@ -68,6 +68,7 @@ function go(view, anchor){
 }
 function openEvent(id){ VIEW = "event"; VIEW_ARG = id; selState = {}; renderApp(); window.scrollTo({ top:0 }); }
 function renderApp(){
+  stopScan();
   const app = document.getElementById("app");
   if (VIEW === "home") app.innerHTML = viewHome();
   else if (VIEW === "event") app.innerHTML = viewEvent(VIEW_ARG);
@@ -77,6 +78,7 @@ function renderApp(){
   else if (VIEW === "checkin") app.innerHTML = viewCheckin();
   else if (VIEW === "organizer") { app.innerHTML = viewOrganizer(); const w = document.getElementById("tierRows"); if (w && !w.children.length) addTierRow(); maybeLoadOrganizer(); }
   else if (VIEW === "reset") app.innerHTML = viewReset();
+  else if (VIEW === "legal") app.innerHTML = viewLegal(VIEW_ARG);
   applyI18n(); renderUserArea(); drawQRCodes();
   if (VIEW === "home") wireHome();
 }
@@ -303,7 +305,9 @@ function viewCheckin(){
   <div class="panel">
     <label class="fl">${t("tk_code")}</label>
     <div style="display:flex;gap:10px;flex-wrap:wrap;"><input class="fi" id="ciCode" style="flex:1;min-width:200px;" placeholder="${t("ci_ph")}">
-    <button class="btn" onclick="checkCode()">${t("ci_check")}</button></div>
+    <button class="btn" onclick="checkCode()">${t("ci_check")}</button>
+    <button class="btn ghost" id="scanBtn" onclick="startScan()">📷 ${t("ci_scan")}</button></div>
+    ${viewScannerHtml()}
     <div class="ci-result" id="ciResult"></div>
   </div></div></div>`;
 }
@@ -424,6 +428,64 @@ async function createEvent(){
 async function publishEvent(id){
   try { await api(`/api/events/${id}/publish`, { method: "POST", body: {} }); await loadEvents(); MY_EVENTS = null; loadOrganizer(); }
   catch (e) { alert(e.message || t("err_generic")); }
+}
+
+/* ---------- legal pages ---------- */
+function openLegal(kind){ VIEW = "legal"; VIEW_ARG = kind; renderApp(); window.scrollTo({ top: 0 }); document.getElementById("navLinks").classList.remove("open"); }
+function viewLegal(kind){
+  const conf = { terms: ["legal_terms", "terms_body"], privacy: ["legal_privacy", "privacy_body"], refund: ["legal_refund", "refund_body"] }[kind] || ["legal_terms", "terms_body"];
+  const others = [["terms", "legal_terms"], ["privacy", "legal_privacy"], ["refund", "legal_refund"]].filter(([k]) => k !== kind)
+    .map(([k, lk]) => `<a href="#" onclick="openLegal('${k}');return false;">${t(lk)}</a>`).join("");
+  return `<div class="page"><div class="wrap" style="max-width:820px;">
+    <p style="margin-bottom:16px;"><a href="#" onclick="go('home');return false;" style="color:var(--orange);font-weight:700;">${t("back")}</a></p>
+    <h2>${t(conf[0])}</h2><p class="sub"></p>
+    <div class="panel legal">${t(conf[1])}</div>
+    <p class="legal-nav">${others}</p>
+  </div></div>`;
+}
+
+/* ---------- camera QR scanning ---------- */
+let SCAN = null; // {stream, raf}
+function viewScannerHtml(){
+  return `<div class="scanwrap" id="scanWrap" hidden>
+    <div class="scanstage"><video id="scanVideo" playsinline muted></video>
+    <div class="scanbox"><span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span><div class="scanline"></div></div></div>
+    <p class="scanmsg">${t("ci_scanning")}</p>
+    <button class="btn ghost" onclick="stopScan();document.getElementById('scanWrap').hidden=true;document.getElementById('scanBtn').hidden=false;">${t("ci_stop")}</button>
+  </div>`;
+}
+async function startScan(){
+  const wrap = document.getElementById("scanWrap"), btn = document.getElementById("scanBtn"), res = document.getElementById("ciResult");
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.jsQR) { res.className = "ci-result bad"; res.textContent = t("ci_cam_err"); return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+    const video = document.getElementById("scanVideo");
+    video.srcObject = stream; await video.play();
+    wrap.hidden = false; btn.hidden = true;
+    const canvas = document.createElement("canvas");
+    SCAN = { stream, raf: 0 };
+    const tick = () => {
+      if (!SCAN) return;
+      if (video.readyState === video.HAVE_ENOUGH_DATA) {
+        canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        ctx.drawImage(video, 0, 0);
+        const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const found = window.jsQR(img.data, img.width, img.height);
+        if (found && found.data) {
+          const code = found.data.trim().toUpperCase();
+          stopScan(); wrap.hidden = true; btn.hidden = false;
+          const input = document.getElementById("ciCode"); if (input) input.value = code;
+          checkCode(); return;
+        }
+      }
+      SCAN.raf = requestAnimationFrame(tick);
+    };
+    tick();
+  } catch (e) { res.className = "ci-result bad"; res.textContent = t("ci_cam_err"); }
+}
+function stopScan(){
+  if (SCAN) { cancelAnimationFrame(SCAN.raf); SCAN.stream.getTracks().forEach(tr => tr.stop()); SCAN = null; }
 }
 
 /* ---------- password reset ---------- */
