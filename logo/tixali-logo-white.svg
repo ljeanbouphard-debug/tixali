@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 240" width="700" height="240">
+  <!-- TIXALI logo lockup v2: punched-T ticket icon + wordmark with spotlight X -->
+  <defs>
+    <mask id="tcutl">
+      <rect x="0" y="0" width="240" height="240" fill="white"/>
+      <text x="97" y="143" font-family="Montserrat, 'Arial Black', Arial, sans-serif" font-size="72" font-weight="900" fill="black" text-anchor="middle">T</text>
+    </mask>
+  </defs>
+  <g transform="rotate(-8 120 120)">
+    <path mask="url(#tcutl)" d="M 44 70 H 196 A 14 14 0 0 1 210 84 V 110 A 11 11 0 0 0 210 132 V 156 A 14 14 0 0 1 196 170 H 44 A 14 14 0 0 1 30 156 V 132 A 11 11 0 0 0 30 110 V 84 A 14 14 0 0 1 44 70 Z" fill="#F97316"/>
+    <line x1="166" y1="80" x2="166" y2="160" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-dasharray="0.1 13" opacity="0.95"/>
+    <polygon fill="#FFFFFF" points="186,107 189.17,115.63 198.36,115.98 191.13,121.67 193.64,130.52 186,125.4 178.36,130.52 180.87,121.67 173.64,115.98 182.83,115.63"/>
+  </g>
+  <!-- wordmark: TI + custom spotlight X + ALI -->
+  <text x="238" y="128" font-family="Montserrat, 'Arial Black', Arial, sans-serif" font-size="84" font-weight="900" letter-spacing="1" fill="#FFFFFF">TI</text>
+  <g fill="#F97316">
+    <polygon points="347,64 371,64 381,98 399,132 375,132 365,98"/>
+    <polygon points="399,64 375,64 365,98 347,132 371,132 381,98"/>
+  </g>
+  <text x="409" y="128" font-family="Montserrat, 'Arial Black', Arial, sans-serif" font-size="84" font-weight="900" letter-spacing="1" fill="#FFFFFF">ALI</text>
+  <!-- tagline -->
+  <text x="242" y="168" font-family="Montserrat, Arial, sans-serif" font-size="19" font-weight="600" letter-spacing="3.8" fill="#A9B8D4">DISCOVER • BOOK • EXPERIENCE</text>
+</svg>

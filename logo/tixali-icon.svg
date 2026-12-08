@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <!-- TIXALI icon v2: ticket with T punched out (negative space) + star on the stub -->
+  <defs>
+    <mask id="tcut">
+      <rect x="0" y="0" width="240" height="240" fill="white"/>
+      <text x="97" y="143" font-family="Montserrat, 'Arial Black', Arial, sans-serif" font-size="72" font-weight="900" fill="black" text-anchor="middle">T</text>
+    </mask>
+  </defs>
+  <g transform="rotate(-8 120 120)">
+    <path mask="url(#tcut)" d="M 44 70 H 196 A 14 14 0 0 1 210 84 V 110 A 11 11 0 0 0 210 132 V 156 A 14 14 0 0 1 196 170 H 44 A 14 14 0 0 1 30 156 V 132 A 11 11 0 0 0 30 110 V 84 A 14 14 0 0 1 44 70 Z" fill="#F97316"/>
+    <!-- perforation -->
+    <line x1="166" y1="80" x2="166" y2="160" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-dasharray="0.1 13" opacity="0.95"/>
+    <!-- star on the stub: the show itself -->
+    <polygon fill="#FFFFFF" points="186,107 189.17,115.63 198.36,115.98 191.13,121.67 193.64,130.52 186,125.4 178.36,130.52 180.87,121.67 173.64,115.98 182.83,115.63"/>
+  </g>
+</svg>

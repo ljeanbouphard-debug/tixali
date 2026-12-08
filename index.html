@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tixali — Discover. Book. Experience.</title>
+<meta name="description" content="Tixali is the event ticketing marketplace. Discover events, book digital tickets with QR codes, and experience more. Organizers publish free and keep 95% of every ticket.">
+<link rel="icon" type="image/svg+xml" href="logo/tixali-icon-sm.svg">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <div class="wrap nav">
+    <a href="#" class="brand" onclick="go('home');return false;"><img src="logo/tixali-logo.svg" alt="Tixali"></a>
+    <nav class="links" id="navLinks">
+      <a href="#events" onclick="go('home','events');return false;" data-i18n="nav_discover">Discover Events</a>
+      <a href="#how" onclick="go('home','how');return false;" data-i18n="nav_how">How It Works</a>
+      <a href="#" onclick="go('organizer');return false;" data-i18n="nav_org">For Organizers</a>
+      <a href="#" onclick="go('tickets');return false;" data-i18n="nav_tickets">My Tickets</a>
+      <a href="#" onclick="go('checkin');return false;" data-i18n="nav_checkin">Door Check-in</a>
+    </nav>
+    <div class="nav-right">
+      <div class="langs" role="group" aria-label="Language">
+        <button class="lang-btn" data-lang="en" onclick="setLang('en')">EN</button>
+        <button class="lang-btn" data-lang="fr" onclick="setLang('fr')">FR</button>
+        <button class="lang-btn" data-lang="ht" onclick="setLang('ht')">HT</button>
+        <button class="lang-btn" data-lang="es" onclick="setLang('es')">ES</button>
+      </div>
+      <span id="userArea"></span>
+      <a class="btn" href="#" onclick="go('organizer');return false;" data-i18n="nav_create">Create an Event</a>
+      <button class="burger" id="burger" aria-label="Menu">☰</button>
+    </div>
+  </div>
+</header>
+
+<main id="app"></main>
+
+<footer>
+  <div class="wrap cols">
+    <div class="fbrand">
+      <img src="logo/tixali-logo-white.svg" alt="Tixali">
+      <p data-i18n="ft_tag">Discover. Book. Experience.</p>
+    </div>
+    <div><b data-i18n="ft_discover">Discover</b><br><a href="#events" onclick="go('home','events');return false;" data-i18n="cat_concerts">Concerts</a><br><a href="#events" onclick="go('home','events');return false;" data-i18n="cat_gospel">Gospel &amp; Church</a><br><a href="#events" onclick="go('home','events');return false;" data-i18n="cat_festivals">Festivals</a><br><a href="#events" onclick="go('home','events');return false;" data-i18n="cat_conferences">Conferences</a></div>
+    <div><b data-i18n="ft_org">Organizers</b><br><a href="#" onclick="go('organizer');return false;" data-i18n="nav_create">Create an Event</a><br><a href="#" onclick="go('checkin');return false;" data-i18n="nav_checkin">Door Check-in</a><br><a href="#organizers" onclick="go('home','organizers');return false;" data-i18n="nav_org">For Organizers</a></div>
+    <div><b data-i18n="ft_company">Company</b><br><a href="#" onclick="return false;" data-i18n="ft_about">About</a><br><a href="#" onclick="return false;" data-i18n="ft_contact">Contact</a><br><a href="#" onclick="return false;" data-i18n="ft_terms">Terms</a><br><a href="#" onclick="return false;" data-i18n="ft_privacy">Privacy &amp; Refunds</a></div>
+  </div>
+  <div class="wrap fright" data-i18n="ft_rights">© 2026 Tixali. A sister brand of Jexali.</div>
+</footer>
+
+<div class="modal-back" id="authModal" hidden>
+  <div class="modal">
+    <button class="modal-x" onclick="closeAuth()" aria-label="Close">✕</button>
+    <div id="authBody"></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

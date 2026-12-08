@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <!-- TIXALI small-size icon (favicon / tiny uses): silhouette + punched T only, no fine detail -->
+  <defs>
+    <mask id="tcutsm">
+      <rect x="0" y="0" width="240" height="240" fill="white"/>
+      <text x="112" y="148" font-family="Montserrat, 'Arial Black', Arial, sans-serif" font-size="84" font-weight="900" fill="black" text-anchor="middle">T</text>
+    </mask>
+  </defs>
+  <g transform="rotate(-8 120 120)">
+    <path mask="url(#tcutsm)" d="M 44 70 H 196 A 14 14 0 0 1 210 84 V 110 A 11 11 0 0 0 210 132 V 156 A 14 14 0 0 1 196 170 H 44 A 14 14 0 0 1 30 156 V 132 A 11 11 0 0 0 30 110 V 84 A 14 14 0 0 1 44 70 Z" fill="#F97316"/>
+  </g>
+</svg>
