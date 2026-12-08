@@ -42,6 +42,18 @@ async function api(path, opts = {}) {
   if (!r.ok) { const e = new Error(data.error || ("HTTP " + r.status)); e.status = r.status; e.code = data.code || null; throw e; }
   return data;
 }
+/* Event photo URL: absolute URLs are used as-is (Cloudinary gets a
+   card-sized, auto-format transformation); relative /uploads paths are
+   served by the API. */
+function imgSrc(url){
+  if (!url) return "";
+  if (/^https?:\/\//i.test(url)) {
+    if (url.includes("res.cloudinary.com") && url.includes("/upload/") && !url.includes("/upload/w_"))
+      return url.replace("/upload/", "/upload/w_1200,h_800,c_fill,f_auto,q_auto/");
+    return url;
+  }
+  return API + url;
+}
 /* Translate an API error by its stable code when we have a translation;
    otherwise fall back to the server's message. */
 function errText(e, fallbackKey){
@@ -125,7 +137,7 @@ function eventCard(ev){
   const minLeft = lefts.filter(x => x > 0).sort((a, b) => a - b)[0];
   const stockBadge = totalLeft === 0 ? `<span class="badge right soldout">${t("sold_out")}</span>`
     : (minLeft !== undefined && minLeft <= 10) ? `<span class="badge right low">${minLeft} ${t("ev_left")}</span>` : "";
-  const visual = ev.image_url ? `<img src="${API}${esc(ev.image_url)}" alt="" style="width:100%;height:100%;object-fit:cover;">` : st.glyph;
+  const visual = ev.image_url ? `<img src="${esc(imgSrc(ev.image_url))}" alt="" style="width:100%;height:100%;object-fit:cover;">` : st.glyph;
   return `<div class="card" onclick="openEvent(${ev.id})">
     <div class="ph" style="background:${st.bg};color:#fff;">${visual}${ev.demo ? `<span class="badge">${t("demo_tag")}</span>` : ""}${stockBadge}</div>
     <div class="cbody"><h3>${esc(ev.title)}</h3>
@@ -239,6 +251,7 @@ function viewEvent(id){
   if (ev.status === "cancelled") {
     return `<div class="page"><div class="wrap">
       <p style="margin-bottom:16px;"><a href="#" onclick="go('home','events');return false;" style="color:var(--orange);font-weight:700;">${t("back")}</a></p>
+      ${ev.image_url ? `<img src="${esc(imgSrc(ev.image_url))}" alt="" style="width:100%;max-height:320px;object-fit:cover;border-radius:16px;margin-bottom:16px;">` : ""}
       <div class="evhero" style="background:${st.bg};"><h2>${esc(ev.title)}</h2>
         <p class="meta">${fmtDate(ev.date)} · ${fmtTime(ev.time)}<br>${esc(ev.venue)} — ${esc(ev.city)}<br>${orgLine}</p></div>
       <div class="cancel-banner"><b>${t("ev_cancelled")}</b><br>${t("ev_cancelled_sub")}</div>
@@ -257,6 +270,7 @@ function viewEvent(id){
   const allSoldOut = ev.tiers.every(x => x.left <= 0);
   return `<div class="page"><div class="wrap">
     <p style="margin-bottom:16px;"><a href="#" onclick="go('home','events');return false;" style="color:var(--orange);font-weight:700;">${t("back")}</a></p>
+    ${ev.image_url ? `<img src="${esc(imgSrc(ev.image_url))}" alt="" style="width:100%;max-height:320px;object-fit:cover;border-radius:16px;margin-bottom:16px;">` : ""}
     <div class="evhero" style="background:${st.bg};"><h2>${esc(ev.title)}</h2>
       <p class="meta">${fmtDate(ev.date)} · ${fmtTime(ev.time)}<br>${esc(ev.venue)} — ${esc(ev.city)}<br>${orgLine}</p></div>
     ${shareRowHtml(ev)}
@@ -438,6 +452,7 @@ async function admitTicket(){
 
 /* ---------- organizer ---------- */
 function viewOrganizer(){
+  PENDING_PHOTO = null;
   const user = me();
   if (!user) return `<div class="page"><div class="wrap" style="max-width:760px;"><h2>${t("orgp_title")}</h2><p class="sub">${t("orgp_sub")}</p>
     <div class="panel" style="text-align:center;padding:38px;"><p style="font-size:16px;color:var(--navy);font-weight:600;">${t("signin_needed")}</p>
@@ -485,6 +500,11 @@ function viewOrganizer(){
     <label class="fl">${t("f_venue")} *</label><input class="fi" id="fVenue" type="text" value="${editing ? esc(editing.venue) : ""}">
     <label class="fl">${t("f_city")} *</label><input class="fi" id="fCity" type="text" value="${editing ? esc(editing.city) : ""}">
     <label class="fl">${t("f_about")}</label><textarea class="fi" id="fAbout">${editing ? esc(editing.desc) : ""}</textarea>
+    <label class="fl">${t("f_photo")}</label>
+    ${editing && editing.image_url ? `<img src="${esc(imgSrc(editing.image_url))}" alt="" style="width:100%;max-height:180px;object-fit:cover;border-radius:12px;margin-bottom:10px;">` : ""}
+    <input class="fi" id="fPhoto" type="file" accept="image/jpeg,image/png,image/webp,image/gif" onchange="photoPicked(this)">
+    <img id="photoPrev" alt="" style="display:none;width:100%;max-height:180px;object-fit:cover;border-radius:12px;margin-top:10px;">
+    <p class="note">${t("f_photo_hint")}</p>
     <label class="fl">${t("f_tiers")}</label>
     <div id="tierRows"></div>
     <button class="btn ghost" onclick="addTierRow()">${t("f_add_tier")}</button>
@@ -494,6 +514,26 @@ function viewOrganizer(){
   </div>
   <div id="myEventsWrap">${myEvents}</div>
   </div></div>`;
+}
+/* Event photo picked in the organizer form; uploaded right after the
+   event is created or saved. Cleared whenever the form re-renders. */
+let PENDING_PHOTO = null;
+function photoPicked(input){
+  const f = input.files && input.files[0];
+  if (!f) { PENDING_PHOTO = null; return; }
+  if (f.size > 5 * 1024 * 1024) { alert(t("photo_big")); input.value = ""; PENDING_PHOTO = null; return; }
+  PENDING_PHOTO = f;
+  const img = document.getElementById("photoPrev");
+  if (img) { img.src = URL.createObjectURL(f); img.style.display = "block"; }
+}
+async function uploadPendingPhoto(eventId){
+  if (!PENDING_PHOTO) return;
+  const fd = new FormData();
+  fd.append("image", PENDING_PHOTO);
+  const r = await fetch(API + "/api/events/" + eventId + "/image", { method: "POST", headers: { Authorization: "Bearer " + token() }, body: fd });
+  const data = await r.json().catch(() => ({}));
+  PENDING_PHOTO = null;
+  if (!r.ok) { const e = new Error(data.error || ("HTTP " + r.status)); e.code = data.code || null; throw e; }
 }
 function startEdit(id){
   EDIT_ID = id; CANCEL_ID = null; ORG_FLASH = null;
@@ -558,17 +598,24 @@ async function createEvent(){
   if (!title || !date || !venue || !city || !tiers.length){ err.textContent = t("f_err"); err.style.display = "block"; return; }
   try {
     if (EDIT_ID) {
-      await api(`/api/events/${EDIT_ID}`, { method: "PUT", body: { title, category: cat, date, time, venue, city, description: about, tiers } });
+      const editId = EDIT_ID;
+      await api(`/api/events/${editId}`, { method: "PUT", body: { title, category: cat, date, time, venue, city, description: about, tiers } });
+      let photoFailed = false;
+      if (PENDING_PHOTO) { try { await uploadPendingPhoto(editId); } catch (e) { photoFailed = true; } }
       err.style.display = "none";
       ORG_FLASH = "saved"; EDIT_ID = null;
       await loadEvents(); MY_EVENTS = null; loadOrganizer(); renderApp();
+      if (photoFailed) alert(t("photo_failed"));
       return;
     }
     const d = await api("/api/events", { method: "POST", body: { title, category: cat, date, time, venue, city, description: about, tiers } });
+    let photoFailed = false;
+    if (PENDING_PHOTO && d.event) { try { await uploadPendingPhoto(d.event.id); } catch (e) { photoFailed = true; } }
     err.style.display = "none";
     ORG_FLASH = d.published ? "ok" : "draft";
     await loadEvents(); loadOrganizer();
-    if (d.published) setTimeout(() => go("home", "events"), 1200);
+    if (photoFailed) { renderApp(); alert(t("photo_failed")); }
+    else if (d.published) setTimeout(() => go("home", "events"), 1200);
     else renderApp();
   } catch (e) { err.textContent = errText(e); err.style.display = "block"; }
 }
