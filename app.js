@@ -26,6 +26,9 @@ let MY_TICKETS = null, MY_EVENTS = null, STRIPE_STATUS = null;
 let TK_INFLIGHT = false, ORG_INFLIGHT = false, ORG_FLASH = null;
 let CONFIRM = null;                      // {eventId, tickets:[{code,tier_name,used_at}]}
 let RESET_TOKEN = null;
+let EDIT_ID = null, CANCEL_ID = null;    // organizer edit / cancel-confirm state
+let ORG_PAGE = null, ORG_PAGE_INFLIGHT = false;
+let ADMIN_DATA = null, ADMIN_INFLIGHT = false, ADMIN_FLASH = false;
 
 function token(){ return localStorage.getItem("tixali_token") || ""; }
 function me(){ return store.get("tixali_user", null); }
@@ -36,11 +39,20 @@ async function api(path, opts = {}) {
     body: opts.body ? JSON.stringify(opts.body) : undefined
   });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) { const e = new Error(data.error || ("HTTP " + r.status)); e.status = r.status; throw e; }
+  if (!r.ok) { const e = new Error(data.error || ("HTTP " + r.status)); e.status = r.status; e.code = data.code || null; throw e; }
   return data;
 }
+/* Translate an API error by its stable code when we have a translation;
+   otherwise fall back to the server's message. */
+function errText(e, fallbackKey){
+  if (e && e.code) {
+    const k = "err_" + e.code;
+    if ((I18N[LANG] && I18N[LANG][k]) || I18N.en[k]) return t(k);
+  }
+  return (e && e.message) || t(fallbackKey || "err_generic");
+}
 function mapEvent(e) {
-  return { id: e.id, demo: !!e.demo, cat: e.category, title: e.title, organizer: e.organizer_name || "",
+  return { id: e.id, demo: !!e.demo, cat: e.category, title: e.title, organizer: e.organizer_name || "", organizer_id: e.organizer_id || null,
     date: e.date, time: e.time, venue: e.venue, city: e.city, desc: e.description || "", image_url: e.image_url || null,
     status: e.status, sales: e.sales || null,
     tiers: (e.tiers || []).map(x => ({ id: x.id, name: x.name, price: x.price_cents / 100, qty: x.qty, left: x.left })) };
@@ -56,11 +68,21 @@ function fmtDate(iso){ try { return new Intl.DateTimeFormat(LOCALES[LANG], { wee
 function fmtTime(hm){ const [h,m] = String(hm).split(":").map(Number); try { return new Intl.DateTimeFormat(LOCALES[LANG], { hour:"numeric", minute:"2-digit" }).format(new Date(2027,0,1,h,m)); } catch(e){ return hm; } }
 function catName(c){ return t("cat_" + c); }
 function esc(s){ return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
-function findEvent(id){ return (EVENTS || []).find(e => String(e.id) === String(id)); }
+function findEvent(id){ return (EVENTS || []).find(e => String(e.id) === String(id)) || DIRECT_EVENTS[id] || null; }
+const DIRECT_EVENTS = {}, DIRECT_INFLIGHT = new Set();
+async function loadDirectEvent(id){
+  if (DIRECT_EVENTS[id] || DIRECT_INFLIGHT.has(id)) return;
+  DIRECT_INFLIGHT.add(id);
+  try { const d = await api("/api/events/" + id); DIRECT_EVENTS[id] = mapEvent(d.event); }
+  catch (e) { DIRECT_EVENTS[id] = null; }
+  DIRECT_INFLIGHT.delete(id);
+  if (VIEW === "event" && String(VIEW_ARG) === String(id)) renderApp();
+}
 
 /* ---------- router ---------- */
 function go(view, anchor){
   VIEW = view; VIEW_ARG = null; selState = {}; ORG_FLASH = null;
+  if (view !== "organizer") { EDIT_ID = null; CANCEL_ID = null; }
   renderApp();
   if (anchor){ const el = document.getElementById(anchor); if (el) el.scrollIntoView({ behavior:"smooth" }); }
   else window.scrollTo({ top:0 });
@@ -76,9 +98,18 @@ function renderApp(){
   else if (VIEW === "confirmed") app.innerHTML = viewConfirmed();
   else if (VIEW === "tickets") { app.innerHTML = viewTickets(); maybeLoadTickets(); }
   else if (VIEW === "checkin") app.innerHTML = viewCheckin();
-  else if (VIEW === "organizer") { app.innerHTML = viewOrganizer(); const w = document.getElementById("tierRows"); if (w && !w.children.length) addTierRow(); maybeLoadOrganizer(); }
+  else if (VIEW === "organizer") { app.innerHTML = viewOrganizer(); const w = document.getElementById("tierRows");
+    if (w && !w.children.length) {
+      const ev = EDIT_ID ? (MY_EVENTS || []).find(e => e.id === EDIT_ID) : null;
+      if (ev) { ev.tiers.forEach(tier => addTierRow(tier)); const cat = document.getElementById("fCat"); if (cat) cat.value = ev.cat; }
+      else addTierRow();
+    }
+    maybeLoadOrganizer(); }
   else if (VIEW === "reset") app.innerHTML = viewReset();
   else if (VIEW === "legal") app.innerHTML = viewLegal(VIEW_ARG);
+  else if (VIEW === "contact") app.innerHTML = viewContact();
+  else if (VIEW === "orgpage") { app.innerHTML = viewOrgPage(VIEW_ARG); maybeLoadOrgPage(VIEW_ARG); }
+  else if (VIEW === "admin") { app.innerHTML = viewAdmin(); maybeLoadAdmin(); }
   applyI18n(); renderUserArea(); drawQRCodes();
   if (VIEW === "home") wireHome();
 }
@@ -89,9 +120,14 @@ function eventCard(ev){
   const st = CAT_STYLE[ev.cat] || CAT_STYLE.concerts;
   const minPrice = Math.min(...ev.tiers.map(x => x.price));
   const priceHtml = minPrice === 0 ? `<span>${t("free")}</span>` : `${t("from")} <span>${money(minPrice)}</span>`;
+  const lefts = ev.tiers.map(x => Math.max(0, x.left));
+  const totalLeft = lefts.reduce((s, x) => s + x, 0);
+  const minLeft = lefts.filter(x => x > 0).sort((a, b) => a - b)[0];
+  const stockBadge = totalLeft === 0 ? `<span class="badge right soldout">${t("sold_out")}</span>`
+    : (minLeft !== undefined && minLeft <= 10) ? `<span class="badge right low">${minLeft} ${t("ev_left")}</span>` : "";
   const visual = ev.image_url ? `<img src="${API}${esc(ev.image_url)}" alt="" style="width:100%;height:100%;object-fit:cover;">` : st.glyph;
   return `<div class="card" onclick="openEvent(${ev.id})">
-    <div class="ph" style="background:${st.bg};color:#fff;">${visual}${ev.demo ? `<span class="badge">${t("demo_tag")}</span>` : ""}</div>
+    <div class="ph" style="background:${st.bg};color:#fff;">${visual}${ev.demo ? `<span class="badge">${t("demo_tag")}</span>` : ""}${stockBadge}</div>
     <div class="cbody"><h3>${esc(ev.title)}</h3>
       <p class="meta">${fmtDate(ev.date)} · ${fmtTime(ev.time)}<br>${esc(ev.venue)} — ${esc(ev.city)}</p>
       <span class="catband">${catName(ev.cat)}</span>
@@ -145,27 +181,92 @@ function wireHome(){
   document.querySelectorAll(".chip").forEach(ch => ch.addEventListener("click", () => { homeState.cat = ch.dataset.cat; renderApp(); const el = document.getElementById("events"); if (el) el.scrollIntoView(); }));
 }
 
+/* ---------- share + calendar ---------- */
+function eventUrl(id){ return location.origin + location.pathname + "?event=" + id; }
+function shareRowHtml(ev){
+  const url = eventUrl(ev.id);
+  const text = encodeURIComponent(ev.title + " — " + fmtDate(ev.date) + " · " + ev.venue + ", " + ev.city);
+  return `<div class="share-row"><span>${t("share_t")}:</span>
+    <a class="share-btn wa" target="_blank" rel="noopener" href="https://wa.me/?text=${text}%20${encodeURIComponent(url)}">${t("share_wa")}</a>
+    <a class="share-btn fb" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}">${t("share_fb")}</a>
+    <button class="share-btn" onclick="copyLink(this, '${url}')">${t("share_copy")}</button></div>`;
+}
+async function copyLink(btn, url){
+  try { await navigator.clipboard.writeText(url); }
+  catch (e) { const ta = document.createElement("textarea"); ta.value = url; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+  const old = btn.textContent; btn.textContent = t("share_copied"); setTimeout(() => { btn.textContent = old; }, 1800);
+}
+function calParts(date, time){
+  const [y, mo, d] = String(date).split("-").map(Number);
+  const [h, mi] = String(time || "19:00").split(":").map(Number);
+  const start = new Date(y, (mo || 1) - 1, d || 1, h || 0, mi || 0);
+  const end = new Date(start.getTime() + 2 * 3600 * 1000);
+  const p = n => String(n).padStart(2, "0");
+  const f = dt => `${dt.getFullYear()}${p(dt.getMonth() + 1)}${p(dt.getDate())}T${p(dt.getHours())}${p(dt.getMinutes())}00`;
+  return { start: f(start), end: f(end) };
+}
+function googleCalUrl(title, date, time, venue, city){
+  const c = calParts(date, time);
+  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${c.start}/${c.end}&location=${encodeURIComponent(venue + ", " + city)}`;
+}
+function downloadIcs(title, date, time, venue, city){
+  const c = calParts(date, time);
+  const escI = s => String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
+  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Tixali//EN", "BEGIN:VEVENT",
+    "UID:" + Date.now() + "@tixali", "DTSTART:" + c.start, "DTEND:" + c.end,
+    "SUMMARY:" + escI(title), "LOCATION:" + escI(venue + ", " + city), "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
+  a.download = "tixali-event.ics"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+function calRowHtml(title, date, time, venue, city){
+  if (!date) return "";
+  return `<div class="cal-row"><span>${t("cal_add")}:</span>
+    <a target="_blank" rel="noopener" href="${googleCalUrl(title, date, time, venue, city)}">${t("cal_google")}</a>
+    <a href="#" onclick="downloadIcs('${esc(title).replace(/'/g, "\\'")}','${date}','${time || ""}','${esc(venue).replace(/'/g, "\\'")}','${esc(city).replace(/'/g, "\\'")}');return false;">${t("cal_ics")}</a></div>`;
+}
+
 /* ---------- event detail ---------- */
 function viewEvent(id){
   if (EVENTS === null) return `<div class="page"><div class="wrap"><div class="empty">${t("loading")}</div></div></div>`;
   const ev = findEvent(id);
-  if (!ev) return `<div class="page"><div class="wrap"><div class="empty">${t("no_results")}</div></div></div>`;
+  if (!ev) { if (!DIRECT_INFLIGHT.has(id) && DIRECT_EVENTS[id] === undefined) loadDirectEvent(id);
+    return `<div class="page"><div class="wrap"><div class="empty">${DIRECT_EVENTS[id] === null ? t("no_results") : t("loading")}</div></div></div>`; }
   const st = CAT_STYLE[ev.cat] || CAT_STYLE.concerts;
+  const orgLine = ev.organizer_id
+    ? `${t("ev_organizer")}: <a href="#" onclick="openOrganizer(${ev.organizer_id});return false;" style="color:var(--orange);font-weight:700;">${esc(ev.organizer)}</a> · <a href="#" onclick="openOrganizer(${ev.organizer_id});return false;">${t("org_more")}</a>`
+    : `${t("ev_organizer")}: ${esc(ev.organizer)}`;
+  if (ev.status === "cancelled") {
+    return `<div class="page"><div class="wrap">
+      <p style="margin-bottom:16px;"><a href="#" onclick="go('home','events');return false;" style="color:var(--orange);font-weight:700;">${t("back")}</a></p>
+      <div class="evhero" style="background:${st.bg};"><h2>${esc(ev.title)}</h2>
+        <p class="meta">${fmtDate(ev.date)} · ${fmtTime(ev.time)}<br>${esc(ev.venue)} — ${esc(ev.city)}<br>${orgLine}</p></div>
+      <div class="cancel-banner"><b>${t("ev_cancelled")}</b><br>${t("ev_cancelled_sub")}</div>
+      <div class="panel"><h3 style="color:var(--navy);margin-bottom:8px;">${t("ev_about")}</h3><p style="line-height:1.65;">${esc(ev.desc)}</p></div>
+    </div></div>`;
+  }
   const tiers = ev.tiers.map((tier, i) => {
     const q = selState[i] || 0;
+    if (tier.left <= 0) return `<div class="tierrow"><div><div class="tn">${esc(tier.name)}</div><div class="tl">${t("sold_out")}</div></div>
+      <div class="tp">${tier.price === 0 ? t("free") : money(tier.price)}</div>
+      <span class="pill used">${t("sold_out")}</span></div>`;
     return `<div class="tierrow"><div><div class="tn">${esc(tier.name)}</div><div class="tl">${tier.left} ${t("ev_left")}</div></div>
       <div class="tp">${tier.price === 0 ? t("free") : money(tier.price)}</div>
       <div class="qty"><button onclick="chgQty(${i},-1)" aria-label="−">−</button><b>${q}</b><button onclick="chgQty(${i},1)" aria-label="+">+</button></div></div>`;
   }).join("");
+  const allSoldOut = ev.tiers.every(x => x.left <= 0);
   return `<div class="page"><div class="wrap">
     <p style="margin-bottom:16px;"><a href="#" onclick="go('home','events');return false;" style="color:var(--orange);font-weight:700;">${t("back")}</a></p>
     <div class="evhero" style="background:${st.bg};"><h2>${esc(ev.title)}</h2>
-      <p class="meta">${fmtDate(ev.date)} · ${fmtTime(ev.time)}<br>${esc(ev.venue)} — ${esc(ev.city)}<br>${t("ev_organizer")}: ${esc(ev.organizer)}</p></div>
-    <div class="two"><div class="panel"><h3 style="color:var(--navy);margin-bottom:8px;">${t("ev_about")}</h3><p style="line-height:1.65;">${esc(ev.desc)}</p></div>
+      <p class="meta">${fmtDate(ev.date)} · ${fmtTime(ev.time)}<br>${esc(ev.venue)} — ${esc(ev.city)}<br>${orgLine}</p></div>
+    ${shareRowHtml(ev)}
+    <div class="two"><div class="panel"><h3 style="color:var(--navy);margin-bottom:8px;">${t("ev_about")}</h3><p style="line-height:1.65;">${esc(ev.desc)}</p>
+      ${calRowHtml(ev.title, ev.date, ev.time, ev.venue, ev.city)}</div>
     <div class="panel"><h3 style="color:var(--navy);margin-bottom:14px;">${t("ev_tickets")}</h3>${tiers}
-      <button class="btn big" style="width:100%;" onclick="toCheckout(${ev.id})">${t("ev_buy")}</button></div></div>
+      <button class="btn big" style="width:100%;" ${allSoldOut ? "disabled" : ""} onclick="toCheckout(${ev.id})">${allSoldOut ? t("sold_out") : t("ev_buy")}</button></div></div>
   </div></div>`;
 }
+function openOrganizer(id){ VIEW = "orgpage"; VIEW_ARG = id; ORG_PAGE = null; renderApp(); window.scrollTo({ top: 0 }); }
 function chgQty(i, d){
   const ev = findEvent(VIEW_ARG); if (!ev) return;
   const cur = selState[i] || 0;
@@ -231,8 +332,7 @@ async function payNow(){
     } else if (d.url) { location.href = d.url; }
   } catch (e) {
     btn.disabled = false; btn.textContent = t("co_pay") + " — " + money(c.total);
-    if (e.status === 503) coError(t("pay_soon"));
-    else coError(e.message || t("err_generic"));
+    coError(e.status === 503 && !e.code ? t("pay_soon") : errText(e));
   }
 }
 
@@ -242,11 +342,13 @@ function ticketCardApi(tk, ev){
   const date = tk.event_date || (ev ? ev.date : ""), time = tk.event_time || (ev ? ev.time : "");
   const venue = tk.venue || (ev ? ev.venue : ""), city = tk.city || (ev ? ev.city : "");
   const used = !!tk.used_at || tk.used === true;
+  const cancelledEv = tk.event_status === "cancelled";
   return `<div class="ticket"><div class="tstub"></div><div class="tbody">
     <h3>${esc(title)}</h3>
     <p class="meta">${date ? fmtDate(date) : ""} · ${time ? fmtTime(time) : ""}<br>${esc(venue)} — ${esc(city)}<br>${esc(tk.tier_name || tk.tier || "")} · ${t("tk_holder")}: ${esc(tk.holder_name || tk.holder || "")}</p>
     <div class="code">${esc(tk.code)}</div>
-    <span class="pill ${used ? "used" : "valid"}">${used ? t("tk_used") : t("tk_valid")}</span>
+    ${cancelledEv ? `<span class="pill used">${t("tk_cancelled")}</span>` : `<span class="pill ${used ? "used" : "valid"}">${used ? t("tk_used") : t("tk_valid")}</span>`}
+    ${!cancelledEv && !used ? calRowHtml(title, date, time, venue, city) : ""}
   </div><div class="qr" data-qr="${esc(tk.code)}"></div></div>`;
 }
 function drawQRCodes(){
@@ -319,7 +421,8 @@ async function checkCode(){
   try {
     const d = await api("/api/checkin/verify", { method: "POST", body: { code } });
     const label = `${t("ci_for")} ${esc(d.ticket.event)} — ${esc(d.ticket.tier)} — ${esc(d.ticket.holder)}`;
-    if (d.used) { res.className = "ci-result bad"; res.innerHTML = `${t("ci_used")}<br>${label}`; }
+    if (d.event_cancelled) { res.className = "ci-result bad"; res.innerHTML = `${t("ci_cancelled")}<br>${label}`; }
+    else if (d.used) { res.className = "ci-result bad"; res.innerHTML = `${t("ci_used")}<br>${label}`; }
     else { ciFoundCode = code; res.className = "ci-result good"; res.innerHTML = `${t("ci_valid")}<br>${label}<br><button class="btn" style="margin-top:12px;" onclick="admitTicket()">${t("ci_admit")}</button>`; }
   } catch (e) {
     res.className = "ci-result bad";
@@ -350,33 +453,65 @@ function viewOrganizer(){
   }
   let myEvents = "";
   if (MY_EVENTS && MY_EVENTS.length) {
-    myEvents = `<h3 style="color:var(--navy);margin:26px 0 12px;">${t("my_events")}</h3>` + MY_EVENTS.map(ev => `
-      <div class="tierrow"><div><div class="tn">${esc(ev.title)}</div>
+    myEvents = `<h3 style="color:var(--navy);margin:26px 0 12px;">${t("my_events")}</h3>` + MY_EVENTS.map(ev => {
+      const pill = ev.status === "published" ? `<span class="pill valid">${t("status_live")}</span>`
+        : ev.status === "cancelled" ? `<span class="pill used">${t("status_cancelled")}</span>`
+        : `<span class="pill" style="background:#FFF3E0;color:#B96A1B;">${t("status_draft")}</span>`;
+      const actions = ev.status === "cancelled" ? "" : `
+        <button class="btn ghost" onclick="startEdit(${ev.id})">${t("edit_btn")}</button>
+        ${ev.status !== "published" ? `<button class="btn" onclick="publishEvent(${ev.id})">${t("publish")}</button>` : ""}
+        <button class="btn danger" onclick="CANCEL_ID=${ev.id};renderApp();">${t("cancel_btn")}</button>`;
+      const confirmBox = CANCEL_ID === ev.id ? `<div class="confirmbox"><b>${t("cancel_confirm_t")}</b>
+        <p>${t("cancel_confirm_p")}</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
+          <button class="btn danger" onclick="doCancelEvent(${ev.id})">${t("cancel_yes")}</button>
+          <button class="btn ghost" onclick="CANCEL_ID=null;renderApp();">${t("cancel_no")}</button></div></div>` : "";
+      return `<div class="tierrow"><div style="flex:1;min-width:220px;"><div class="tn">${esc(ev.title)}</div>
       <div class="tl">${fmtDate(ev.date)} · ${ev.sales ? `${ev.sales.orders} ${t("lbl_orders")} · ${money(ev.sales.gross_cents / 100)} ${t("lbl_gross")} · ${money(ev.sales.your_share_cents / 100)} ${t("lbl_share")}` : ""}</div></div>
-      <span class="pill ${ev.status === "published" ? "valid" : "used"}" style="background:${ev.status === "published" ? "" : "#FFF3E0"};color:${ev.status === "published" ? "" : "#B96A1B"};">${ev.status === "published" ? t("status_live") : t("status_draft")}</span>
-      ${ev.status !== "published" ? `<button class="btn" onclick="publishEvent(${ev.id})">${t("publish")}</button>` : ""}</div>`).join("");
+      ${pill}${actions}</div>${confirmBox}`;
+    }).join("");
   }
-  return `<div class="page"><div class="wrap" style="max-width:760px;"><h2>${t("orgp_title")}</h2><p class="sub">${t("orgp_sub")}</p>
+  const editing = EDIT_ID ? (MY_EVENTS || []).find(e => e.id === EDIT_ID) : null;
+  return `<div class="page"><div class="wrap" style="max-width:760px;"><h2>${editing ? t("edit_t") : t("orgp_title")}</h2><p class="sub">${t("orgp_sub")}</p>
   ${stripeBlock}
   <div class="panel">
-    <div class="err" id="orgErr"></div>${ORG_FLASH ? `<div class="okmsg" style="display:block;">${ORG_FLASH === "ok" ? t("f_ok") : t("org_draft")}</div>` : ""}
-    <label class="fl">${t("f_title")} *</label><input class="fi" id="fTitle" type="text">
+    <div class="err" id="orgErr"></div>${ORG_FLASH ? `<div class="okmsg" style="display:block;">${{ ok: t("f_ok"), draft: t("org_draft"), saved: t("edit_ok"), cancelled: t("cancel_done") }[ORG_FLASH] || ORG_FLASH}</div>` : ""}
+    <label class="fl">${t("f_title")} *</label><input class="fi" id="fTitle" type="text" value="${editing ? esc(editing.title) : ""}">
     <label class="fl">${t("f_cat")}</label><select class="fi" id="fCat">${catOpts}</select>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
-      <div><label class="fl">${t("f_date")} *</label><input class="fi" id="fDate" type="date"></div>
-      <div><label class="fl">${t("f_time")}</label><input class="fi" id="fTime" type="time" value="19:00"></div>
+      <div><label class="fl">${t("f_date")} *</label><input class="fi" id="fDate" type="date" value="${editing ? esc(editing.date) : ""}"></div>
+      <div><label class="fl">${t("f_time")}</label><input class="fi" id="fTime" type="time" value="${editing ? esc(editing.time) : "19:00"}"></div>
     </div>
-    <label class="fl">${t("f_venue")} *</label><input class="fi" id="fVenue" type="text">
-    <label class="fl">${t("f_city")} *</label><input class="fi" id="fCity" type="text">
-    <label class="fl">${t("f_about")}</label><textarea class="fi" id="fAbout"></textarea>
+    <label class="fl">${t("f_venue")} *</label><input class="fi" id="fVenue" type="text" value="${editing ? esc(editing.venue) : ""}">
+    <label class="fl">${t("f_city")} *</label><input class="fi" id="fCity" type="text" value="${editing ? esc(editing.city) : ""}">
+    <label class="fl">${t("f_about")}</label><textarea class="fi" id="fAbout">${editing ? esc(editing.desc) : ""}</textarea>
     <label class="fl">${t("f_tiers")}</label>
     <div id="tierRows"></div>
     <button class="btn ghost" onclick="addTierRow()">${t("f_add_tier")}</button>
     <p class="note" style="margin-top:16px;">${t("f_note")}</p>
-    <button class="btn big" style="width:100%;margin-top:14px;" onclick="createEvent()">${t("f_publish")}</button>
+    <button class="btn big" style="width:100%;margin-top:14px;" onclick="createEvent()">${editing ? t("save_btn") : t("f_publish")}</button>
+    ${editing ? `<button class="btn ghost" style="width:100%;margin-top:10px;" onclick="EDIT_ID=null;renderApp();">${t("cancel_edit")}</button>` : ""}
   </div>
   <div id="myEventsWrap">${myEvents}</div>
   </div></div>`;
+}
+function startEdit(id){
+  EDIT_ID = id; CANCEL_ID = null; ORG_FLASH = null;
+  renderApp();
+  const ev = (MY_EVENTS || []).find(e => e.id === id);
+  const cat = document.getElementById("fCat"); if (cat && ev) cat.value = ev.cat;
+  const w = document.getElementById("tierRows");
+  if (w && ev) { w.innerHTML = ""; ev.tiers.forEach(tier => addTierRow(tier)); }
+  window.scrollTo({ top: 0 });
+}
+async function doCancelEvent(id){
+  try {
+    await api(`/api/events/${id}/cancel`, { method: "POST", body: {} });
+    CANCEL_ID = null; if (EDIT_ID === id) EDIT_ID = null;
+    ORG_FLASH = "cancelled";
+    delete DIRECT_EVENTS[id];
+    await loadEvents(); MY_EVENTS = null; loadOrganizer();
+  } catch (e) { alert(errText(e)); }
 }
 function maybeLoadOrganizer(){ if (me() && STRIPE_STATUS === null && !ORG_INFLIGHT) loadOrganizer(); }
 async function loadOrganizer(){
@@ -389,16 +524,17 @@ async function loadOrganizer(){
 }
 async function connectStripe(){
   try { const d = await api("/api/stripe/connect", { method: "POST", body: {} }); if (d.url) location.href = d.url; }
-  catch (e) { const el = document.getElementById("stripeErr"); if (el){ el.textContent = e.status === 503 ? t("pay_soon") : (e.message || t("err_generic")); el.style.display = "block"; } }
+  catch (e) { const el = document.getElementById("stripeErr"); if (el){ el.textContent = e.status === 503 && !e.code ? t("pay_soon") : errText(e); el.style.display = "block"; } }
 }
-function tierRowHtml(){
-  return `<div class="tierrow tier-edit">
-    <input class="fi tname" style="flex:2;min-width:150px;" placeholder="${t("f_tier_name")}">
-    <input class="fi tprice" style="flex:1;min-width:90px;" type="number" min="0" step="0.01" placeholder="${t("f_tier_price")}">
-    <input class="fi tqty" style="flex:1;min-width:90px;" type="number" min="1" step="1" placeholder="${t("f_tier_qty")}">
+function tierRowHtml(tier){
+  const v = tier || {};
+  return `<div class="tierrow tier-edit" ${v.id ? `data-tid="${v.id}"` : ""}>
+    <input class="fi tname" style="flex:2;min-width:150px;" placeholder="${t("f_tier_name")}" value="${v.name ? esc(v.name) : ""}">
+    <input class="fi tprice" style="flex:1;min-width:90px;" type="number" min="0" step="0.01" placeholder="${t("f_tier_price")}" value="${v.price !== undefined ? v.price : ""}">
+    <input class="fi tqty" style="flex:1;min-width:90px;" type="number" min="1" step="1" placeholder="${t("f_tier_qty")}" value="${v.qty !== undefined ? v.qty : ""}">
   </div>`;
 }
-function addTierRow(){ const w = document.getElementById("tierRows"); if (w) w.insertAdjacentHTML("beforeend", tierRowHtml()); }
+function addTierRow(tier){ const w = document.getElementById("tierRows"); if (w) w.insertAdjacentHTML("beforeend", tierRowHtml(tier)); }
 async function createEvent(){
   const title = document.getElementById("fTitle").value.trim();
   const date = document.getElementById("fDate").value;
@@ -412,22 +548,121 @@ async function createEvent(){
     const name = r.querySelector(".tname").value.trim();
     const price = parseFloat(r.querySelector(".tprice").value);
     const qty = parseInt(r.querySelector(".tqty").value, 10);
-    if (name && !isNaN(price) && price >= 0 && qty > 0) tiers.push({ name, price_cents: Math.round(price * 100), qty });
+    if (name && !isNaN(price) && price >= 0 && qty > 0) {
+      const tier = { name, price_cents: Math.round(price * 100), qty };
+      if (r.dataset.tid) tier.id = Number(r.dataset.tid);
+      tiers.push(tier);
+    }
   });
   const err = document.getElementById("orgErr");
   if (!title || !date || !venue || !city || !tiers.length){ err.textContent = t("f_err"); err.style.display = "block"; return; }
   try {
+    if (EDIT_ID) {
+      await api(`/api/events/${EDIT_ID}`, { method: "PUT", body: { title, category: cat, date, time, venue, city, description: about, tiers } });
+      err.style.display = "none";
+      ORG_FLASH = "saved"; EDIT_ID = null;
+      await loadEvents(); MY_EVENTS = null; loadOrganizer(); renderApp();
+      return;
+    }
     const d = await api("/api/events", { method: "POST", body: { title, category: cat, date, time, venue, city, description: about, tiers } });
     err.style.display = "none";
     ORG_FLASH = d.published ? "ok" : "draft";
     await loadEvents(); loadOrganizer();
     if (d.published) setTimeout(() => go("home", "events"), 1200);
     else renderApp();
-  } catch (e) { err.textContent = e.message || t("err_generic"); err.style.display = "block"; }
+  } catch (e) { err.textContent = errText(e); err.style.display = "block"; }
 }
 async function publishEvent(id){
   try { await api(`/api/events/${id}/publish`, { method: "POST", body: {} }); await loadEvents(); MY_EVENTS = null; loadOrganizer(); }
-  catch (e) { alert(e.message || t("err_generic")); }
+  catch (e) { alert(errText(e)); }
+}
+
+/* ---------- contact (Batch 3) ---------- */
+let CONTACT_SENT = false;
+function viewContact(){
+  const user = me();
+  return `<div class="page"><div class="wrap" style="max-width:640px;"><h2>${t("ct_title")}</h2><p class="sub">${t("ct_sub")}</p>
+  <div class="panel">
+    ${CONTACT_SENT ? `<div class="okmsg" style="display:block;">${t("ct_ok")}</div>` : ""}
+    <div class="err" id="ctErr"></div>
+    <label class="fl">${t("ct_name")} *</label><input class="fi" id="ctName" type="text" autocomplete="name" value="${user ? esc(user.name) : ""}">
+    <label class="fl">${t("ct_email")} *</label><input class="fi" id="ctEmail" type="email" autocomplete="email" value="${user ? esc(user.email) : ""}">
+    <label class="fl">${t("ct_msg")} *</label><textarea class="fi" id="ctMsg" rows="5"></textarea>
+    <button class="btn big" style="width:100%;margin-top:14px;" onclick="sendContact()">${t("ct_send")}</button>
+  </div></div></div>`;
+}
+async function sendContact(){
+  const name = document.getElementById("ctName").value.trim();
+  const email = document.getElementById("ctEmail").value.trim();
+  const message = document.getElementById("ctMsg").value.trim();
+  const err = document.getElementById("ctErr");
+  if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || message.length < 5) { err.textContent = t("err_bad_input"); err.style.display = "block"; return; }
+  try {
+    await api("/api/contact", { method: "POST", body: { name, email, message } });
+    CONTACT_SENT = true; renderApp();
+  } catch (e) { err.textContent = errText(e); err.style.display = "block"; }
+}
+
+/* ---------- organizer public page (Batch 3) ---------- */
+function viewOrgPage(id){
+  if (!ORG_PAGE || String(ORG_PAGE.organizer.id) !== String(id)) return `<div class="page"><div class="wrap"><div class="empty">${t("loading")}</div></div></div>`;
+  const org = ORG_PAGE.organizer;
+  const grid = ORG_PAGE.events.length ? ORG_PAGE.events.map(eventCard).join("") : `<div class="empty">${t("org_none")}</div>`;
+  return `<div class="page"><div class="wrap">
+    <p style="margin-bottom:16px;"><a href="#" onclick="go('home','events');return false;" style="color:var(--orange);font-weight:700;">${t("back")}</a></p>
+    <h2>${t("org_page_events")} ${esc(org.name)}</h2><p class="sub"></p>
+    <div class="share-row"><span>${t("share_t")}:</span>
+      <a class="share-btn wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(org.name + " — Tixali")}%20${encodeURIComponent(location.origin + location.pathname + "?organizer=" + org.id)}">${t("share_wa")}</a>
+      <button class="share-btn" onclick="copyLink(this, '${location.origin + location.pathname}?organizer=${org.id}')">${t("share_copy")}</button></div>
+    <div class="grid">${grid}</div>
+  </div></div>`;
+}
+function maybeLoadOrgPage(id){ if ((!ORG_PAGE || String(ORG_PAGE.organizer.id) !== String(id)) && !ORG_PAGE_INFLIGHT) loadOrgPage(id); }
+async function loadOrgPage(id){
+  ORG_PAGE_INFLIGHT = true;
+  try { const d = await api("/api/organizers/" + id); ORG_PAGE = { organizer: d.organizer, events: d.events.map(mapEvent) }; }
+  catch (e) { ORG_PAGE = { organizer: { id, name: "" }, events: [] }; }
+  ORG_PAGE_INFLIGHT = false;
+  if (VIEW === "orgpage") renderApp();
+}
+
+/* ---------- admin dashboard (Batch 3) ---------- */
+function viewAdmin(){
+  const user = me();
+  if (!user || user.role !== "admin") return `<div class="page"><div class="wrap" style="max-width:640px;"><h2>${t("adm_title")}</h2>
+    <div class="panel" style="text-align:center;padding:34px;"><p style="font-weight:600;color:var(--navy);">${t("signin_needed")}</p>
+    <p style="margin-top:16px;"><button class="btn" onclick="openAuth('in')">${t("nav_signin")}</button></p></div></div></div>`;
+  if (!ADMIN_DATA) return `<div class="page"><div class="wrap"><h2>${t("adm_title")}</h2><div class="empty">${t("loading")}</div></div></div>`;
+  const d = ADMIN_DATA;
+  const stat = (label, val) => `<div class="stat"><div class="sv">${val}</div><div class="sl">${label}</div></div>`;
+  const orderRows = d.orders.length ? d.orders.map(o => `<tr><td>#${o.id}</td><td>${esc(o.event_title)}</td><td>${esc(o.buyer_name)}<br><span class="tl">${esc(o.buyer_email)}</span></td><td>${money(o.total_cents / 100)}</td><td>${o.status}${o.transfer_status === "held" ? " · held" : o.transfer_status === "released" ? " · paid out" : ""}</td></tr>`).join("") : `<tr><td colspan="5">${t("adm_none")}</td></tr>`;
+  const eventRows = d.events_list.length ? d.events_list.map(e => `<tr><td>${esc(e.title)}</td><td>${esc(e.organizer_name || "")}</td><td>${fmtDate(e.date)}</td><td>${e.status}</td><td>${e.sales ? e.sales.orders : 0}</td></tr>`).join("") : `<tr><td colspan="5">${t("adm_none")}</td></tr>`;
+  const msgRows = d.messages.length ? d.messages.map(m => `<div class="msgrow"><b>${esc(m.name)}</b> <span class="tl">&lt;${esc(m.email)}&gt; · ${new Date(m.created_at).toLocaleString()}</span><p>${esc(m.message)}</p></div>`).join("") : `<p class="tl">${t("adm_none")}</p>`;
+  return `<div class="page"><div class="wrap"><h2>${t("adm_title")}</h2><p class="sub"></p>
+  ${ADMIN_FLASH ? `<div class="okmsg" style="display:block;">${t("adm_released")}</div>` : ""}
+  <div class="stat-grid">
+    ${stat(t("adm_users"), d.users)}${stat(t("adm_events"), d.events)}${stat(t("adm_orders"), d.orders_paid)}
+    ${stat(t("adm_refunded"), d.orders_refunded)}${stat(t("adm_gross"), money(d.gross_cents / 100))}${stat(t("adm_held"), money(d.held_cents / 100))}
+  </div>
+  <p style="margin:18px 0 26px;"><button class="btn" onclick="releasePayouts()">${t("adm_release")}</button></p>
+  <h3 style="color:var(--navy);margin-bottom:10px;">${t("adm_recent_orders")}</h3>
+  <div class="tablewrap"><table class="adm"><thead><tr><th>#</th><th>Event</th><th>Buyer</th><th>Total</th><th>Status</th></tr></thead><tbody>${orderRows}</tbody></table></div>
+  <h3 style="color:var(--navy);margin:26px 0 10px;">${t("adm_all_events")}</h3>
+  <div class="tablewrap"><table class="adm"><thead><tr><th>Event</th><th>Organizer</th><th>Date</th><th>Status</th><th>Orders</th></tr></thead><tbody>${eventRows}</tbody></table></div>
+  <h3 style="color:var(--navy);margin:26px 0 10px;">${t("adm_messages")}</h3>
+  <div class="panel">${msgRows}</div>
+  </div></div>`;
+}
+function maybeLoadAdmin(){ if (me() && me().role === "admin" && !ADMIN_DATA && !ADMIN_INFLIGHT) loadAdmin(); }
+async function loadAdmin(){
+  ADMIN_INFLIGHT = true;
+  try { ADMIN_DATA = await api("/api/admin/overview"); } catch (e) { ADMIN_DATA = null; }
+  ADMIN_INFLIGHT = false;
+  if (VIEW === "admin") renderApp();
+}
+async function releasePayouts(){
+  try { await api("/api/admin/release-payouts", { method: "POST", body: {} }); ADMIN_FLASH = true; ADMIN_DATA = null; loadAdmin(); }
+  catch (e) { alert(errText(e)); }
 }
 
 /* ---------- legal pages ---------- */
@@ -501,7 +736,7 @@ async function doReset(){
   try { await api("/api/auth/reset", { method: "POST", body: { token: RESET_TOKEN, password: pass } });
     document.getElementById("resetOk").style.display = "block";
     setTimeout(() => openAuth("in"), 1000);
-  } catch (e) { const el = document.getElementById("resetErr"); el.textContent = e.message || t("err_generic"); el.style.display = "block"; }
+  } catch (e) { const el = document.getElementById("resetErr"); el.textContent = errText(e); el.style.display = "block"; }
 }
 
 /* ---------- auth ---------- */
@@ -510,7 +745,7 @@ function renderUserArea(){
   const area = document.getElementById("userArea");
   if (!area) return;
   area.innerHTML = user
-    ? `<span>${t("a_welcome")} ${esc(user.name.split(" ")[0])}</span><button class="linklike" onclick="signOut()">${t("nav_signout")}</button>`
+    ? `<span>${t("a_welcome")} ${esc(user.name.split(" ")[0])}</span>${user.role === "admin" ? `<button class="linklike" onclick="go('admin')">Admin</button>` : ""}<button class="linklike" onclick="signOut()">${t("nav_signout")}</button>`
     : `<button class="linklike" onclick="openAuth('in')">${t("nav_signin")}</button>`;
 }
 function openAuth(mode){
@@ -539,7 +774,7 @@ function closeAuth(){ document.getElementById("authModal").hidden = true; }
 async function doForgot(){
   const email = document.getElementById("auEmail").value.trim();
   try { await api("/api/auth/forgot", { method: "POST", body: { email } }); document.getElementById("authOk").style.display = "block"; }
-  catch (e) { const el = document.getElementById("authErr"); el.textContent = e.message || t("err_generic"); el.style.display = "block"; }
+  catch (e) { const el = document.getElementById("authErr"); el.textContent = errText(e); el.style.display = "block"; }
 }
 async function doAuth(mode){
   const email = document.getElementById("auEmail").value.trim();
@@ -559,11 +794,11 @@ async function doAuth(mode){
     store.set("tixali_user", d.user);
     MY_TICKETS = null; MY_EVENTS = null; STRIPE_STATUS = null;
     closeAuth(); renderApp();
-  } catch (e) { err.textContent = e.message || t("a_err"); err.style.display = "block"; }
+  } catch (e) { err.textContent = errText(e, "a_err"); err.style.display = "block"; }
 }
 function signOut(){
   localStorage.removeItem("tixali_token"); localStorage.removeItem("tixali_user");
-  MY_TICKETS = null; MY_EVENTS = null; STRIPE_STATUS = null;
+  MY_TICKETS = null; MY_EVENTS = null; STRIPE_STATUS = null; ADMIN_DATA = null; ORG_PAGE = null; EDIT_ID = null; CANCEL_ID = null;
   renderApp();
 }
 
@@ -578,4 +813,6 @@ document.getElementById("authModal").addEventListener("click", e => { if (e.targ
   loadEvents();
   if (params.get("session_id")) { pollSession(params.get("session_id")); history.replaceState({}, "", location.pathname); }
   else if (params.get("stripe") === "done") { go("organizer"); history.replaceState({}, "", location.pathname); }
+  else if (params.get("event")) { openEvent(params.get("event")); }
+  else if (params.get("organizer")) { openOrganizer(params.get("organizer")); }
 })();
