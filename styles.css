@@ -185,6 +185,10 @@ table.adm tr:last-child td{border-bottom:none;}
 .msgrow:last-child{border-bottom:none;}
 .msgrow p{margin-top:4px;white-space:pre-wrap;}
 
+/* newsletter signup */
+.nl-form{display:flex;gap:10px;}
+.nl-form input{flex:1;min-width:0;}
+
 /* responsive */
 @media(max-width:900px){
   .grid{grid-template-columns:repeat(2,1fr);}
@@ -203,6 +207,7 @@ table.adm tr:last-child td{border-bottom:none;}
   .hero h1{font-size:31px;}
   .hero{padding:44px 0 50px;}
   .feeband .big{margin:0;}
+  .nl-form{flex-direction:column;}
   .brand img{height:36px;}
   section{padding:40px 0;}
 }

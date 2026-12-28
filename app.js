@@ -19,6 +19,7 @@ const store = {
 };
 let VIEW = "home", VIEW_ARG = null;
 let homeState = { q:"", cat:"all" };
+let NEWS_OK = false;                     // newsletter signup just completed
 let selState = {};
 let checkoutCtx = null;
 let EVENTS = null, EVENTS_ERR = false;   // null = loading
@@ -187,6 +188,12 @@ function viewHome(){
     </div>
     <div class="trust"><div>🔒 ${t("trust1")}</div><div>✉️ ${t("trust2")}</div><div>🌍 ${t("trust3")}</div><div>✔️ ${t("trust4")}</div></div>
   </div></section>
+  <section id="updates"><div class="wrap" style="max-width:640px;">
+    <h2>${t("nl_title")}</h2><p class="sub">${t("nl_text")}</p>
+    ${NEWS_OK ? `<div class="okmsg" style="display:block;">${t("nl_ok")}</div>` : `
+    <div class="err" id="nlErr"></div>
+    <form class="nl-form" id="nlForm"><input class="fi" id="nlEmail" type="email" autocomplete="email" placeholder="${t("nl_ph")}" aria-label="${t("nl_ph")}"><button class="btn" type="submit">${t("nl_btn")}</button></form>`}
+  </div></section>
   <section id="organizers"><div class="wrap"><div class="feeband">
     <div><h2>${t("org_title")}</h2><p>${t("org_text")}</p>
     <p style="margin-top:16px;"><a class="btn" href="#" onclick="go('organizer');return false;">${t("org_cta")}</a></p></div>
@@ -197,6 +204,19 @@ function wireHome(){
   const form = document.getElementById("searchForm");
   if (form) form.addEventListener("submit", e => { e.preventDefault(); homeState.q = document.getElementById("searchInput").value; renderApp(); const el = document.getElementById("events"); if (el) el.scrollIntoView(); });
   document.querySelectorAll(".chip").forEach(ch => ch.addEventListener("click", () => { homeState.cat = ch.dataset.cat; renderApp(); const el = document.getElementById("events"); if (el) el.scrollIntoView(); }));
+  const nl = document.getElementById("nlForm");
+  if (nl) nl.addEventListener("submit", e => { e.preventDefault(); subscribeNewsletter(); });
+}
+async function subscribeNewsletter(){
+  const input = document.getElementById("nlEmail");
+  const err = document.getElementById("nlErr");
+  const email = (input.value || "").trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { err.textContent = t("nl_err"); err.style.display = "block"; return; }
+  try {
+    await api("/api/subscribe", { method: "POST", body: { email } });
+    NEWS_OK = true; renderApp();
+    const el = document.getElementById("updates"); if (el) el.scrollIntoView();
+  } catch (e) { err.textContent = errText(e); err.style.display = "block"; }
 }
 
 /* ---------- share + calendar ---------- */
@@ -692,11 +712,13 @@ function viewAdmin(){
   const orderRows = d.orders.length ? d.orders.map(o => `<tr><td>#${o.id}</td><td>${esc(o.event_title)}</td><td>${esc(o.buyer_name)}<br><span class="tl">${esc(o.buyer_email)}</span></td><td>${money(o.total_cents / 100)}</td><td>${o.status}${o.transfer_status === "held" ? " · held" : o.transfer_status === "released" ? " · paid out" : ""}</td></tr>`).join("") : `<tr><td colspan="5">${t("adm_none")}</td></tr>`;
   const eventRows = d.events_list.length ? d.events_list.map(e => `<tr><td>${esc(e.title)}</td><td>${esc(e.organizer_name || "")}</td><td>${fmtDate(e.date)}</td><td>${e.status}</td><td>${e.sales ? e.sales.orders : 0}</td></tr>`).join("") : `<tr><td colspan="5">${t("adm_none")}</td></tr>`;
   const msgRows = d.messages.length ? d.messages.map(m => `<div class="msgrow"><b>${esc(m.name)}</b> <span class="tl">&lt;${esc(m.email)}&gt; · ${new Date(m.created_at).toLocaleString()}</span><p>${esc(m.message)}</p></div>`).join("") : `<p class="tl">${t("adm_none")}</p>`;
+  const subRows = (d.subscribers_list && d.subscribers_list.length) ? d.subscribers_list.map(s => `<div class="msgrow"><b>${esc(s.email)}</b> <span class="tl">· ${new Date(s.created_at).toLocaleString()}</span></div>`).join("") : `<p class="tl">${t("adm_none")}</p>`;
   return `<div class="page"><div class="wrap"><h2>${t("adm_title")}</h2><p class="sub"></p>
   ${ADMIN_FLASH ? `<div class="okmsg" style="display:block;">${t("adm_released")}</div>` : ""}
   <div class="stat-grid">
     ${stat(t("adm_users"), d.users)}${stat(t("adm_events"), d.events)}${stat(t("adm_orders"), d.orders_paid)}
     ${stat(t("adm_refunded"), d.orders_refunded)}${stat(t("adm_gross"), money(d.gross_cents / 100))}${stat(t("adm_held"), money(d.held_cents / 100))}
+    ${stat(t("adm_subscribers"), d.subscribers || 0)}
   </div>
   <p style="margin:18px 0 26px;"><button class="btn" onclick="releasePayouts()">${t("adm_release")}</button></p>
   <h3 style="color:var(--navy);margin-bottom:10px;">${t("adm_recent_orders")}</h3>
@@ -705,6 +727,8 @@ function viewAdmin(){
   <div class="tablewrap"><table class="adm"><thead><tr><th>Event</th><th>Organizer</th><th>Date</th><th>Status</th><th>Orders</th></tr></thead><tbody>${eventRows}</tbody></table></div>
   <h3 style="color:var(--navy);margin:26px 0 10px;">${t("adm_messages")}</h3>
   <div class="panel">${msgRows}</div>
+  <h3 style="color:var(--navy);margin:26px 0 10px;">${t("adm_subscribers")}</h3>
+  <div class="panel">${subRows}</div>
   </div></div>`;
 }
 function maybeLoadAdmin(){ if (me() && me().role === "admin" && !ADMIN_DATA && !ADMIN_INFLIGHT) loadAdmin(); }
