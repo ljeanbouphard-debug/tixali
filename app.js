@@ -3,13 +3,13 @@
 const API = localStorage.getItem("tixali_api") || "https://tixali-backend.onrender.com";
 const CATS = ["concerts","gospel","festivals","conferences","sports","workshops","parties"];
 const CAT_STYLE = {
-  concerts:{bg:"linear-gradient(135deg,#2B4A8F,#16264E)",glyph:"♪"},
-  gospel:{bg:"linear-gradient(135deg,#B96A1B,#8A4B0F)",glyph:"♫"},
-  festivals:{bg:"linear-gradient(135deg,#7C3AED,#4C1D95)",glyph:"★"},
-  conferences:{bg:"linear-gradient(135deg,#0E7490,#164E63)",glyph:"◆"},
-  sports:{bg:"linear-gradient(135deg,#15803D,#14532D)",glyph:"●"},
-  workshops:{bg:"linear-gradient(135deg,#BE185D,#831843)",glyph:"✎"},
-  parties:{bg:"linear-gradient(135deg,#DB2777,#9D174D)",glyph:"♪"}
+  concerts:{bg:"#2B4A8F",glyph:"♪"},
+  gospel:{bg:"#7C4A12",glyph:"♫"},
+  festivals:{bg:"#A63D2A",glyph:"★"},
+  conferences:{bg:"#33566B",glyph:"◆"},
+  sports:{bg:"#2E6B34",glyph:"●"},
+  workshops:{bg:"#6B4A2F",glyph:"✎"},
+  parties:{bg:"#7A3B4F",glyph:"♪"}
 };
 
 /* ---------- state ---------- */
@@ -415,14 +415,14 @@ async function loadMyTickets(){
 /* ---------- check-in ---------- */
 function viewCheckin(){
   if (!me()) return `<div class="page"><div class="wrap" style="max-width:640px;"><h2>${t("ci_title")}</h2>
-    <div class="panel" style="text-align:center;padding:34px;"><p style="font-weight:600;color:var(--navy);">${t("signin_needed")}</p>
+    <div class="panel" style="text-align:center;padding:34px;"><p style="font-weight:600;color:var(--navy);">${t("signin_needed_checkin")}</p>
     <p style="margin-top:16px;"><button class="btn" onclick="openAuth('in')">${t("nav_signin")}</button></p></div></div></div>`;
   return `<div class="page"><div class="wrap" style="max-width:640px;"><h2>${t("ci_title")}</h2><p class="sub">${t("ci_sub")}</p>
   <div class="panel">
     <label class="fl">${t("tk_code")}</label>
     <div style="display:flex;gap:10px;flex-wrap:wrap;"><input class="fi" id="ciCode" style="flex:1;min-width:200px;" placeholder="${t("ci_ph")}">
     <button class="btn" onclick="checkCode()">${t("ci_check")}</button>
-    <button class="btn ghost" id="scanBtn" onclick="startScan()">📷 ${t("ci_scan")}</button></div>
+    <button class="btn ghost" id="scanBtn" onclick="startScan()">${t("ci_scan")}</button></div>
     ${viewScannerHtml()}
     <div class="ci-result" id="ciResult"></div>
   </div></div></div>`;
@@ -715,7 +715,7 @@ async function releasePayouts(){
 /* ---------- legal pages ---------- */
 function openLegal(kind){ VIEW = "legal"; VIEW_ARG = kind; renderApp(); window.scrollTo({ top: 0 }); document.getElementById("navLinks").classList.remove("open"); }
 function viewLegal(kind){
-  const conf = { terms: ["legal_terms", "terms_body"], privacy: ["legal_privacy", "privacy_body"], refund: ["legal_refund", "refund_body"] }[kind] || ["legal_terms", "terms_body"];
+  const conf = { terms: ["legal_terms", "terms_body"], privacy: ["legal_privacy", "privacy_body"], refund: ["legal_refund", "refund_body"], about: ["about_title", "about_body"] }[kind] || ["legal_terms", "terms_body"];
   const others = [["terms", "legal_terms"], ["privacy", "legal_privacy"], ["refund", "legal_refund"]].filter(([k]) => k !== kind)
     .map(([k, lk]) => `<a href="#" onclick="openLegal('${k}');return false;">${t(lk)}</a>`).join("");
   return `<div class="page"><div class="wrap" style="max-width:820px;">
