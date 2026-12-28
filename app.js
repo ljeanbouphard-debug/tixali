@@ -64,7 +64,7 @@ function errText(e, fallbackKey){
   return (e && e.message) || t(fallbackKey || "err_generic");
 }
 function mapEvent(e) {
-  return { id: e.id, demo: !!e.demo, cat: e.category, title: e.title, organizer: e.organizer_name || "", organizer_id: e.organizer_id || null,
+  return { id: e.id, demo: !!e.demo, featured: !!e.featured, cat: e.category, title: e.title, organizer: e.organizer_name || "", organizer_id: e.organizer_id || null,
     date: e.date, time: e.time, venue: e.venue, city: e.city, desc: e.description || "", image_url: e.image_url || null,
     status: e.status, sales: e.sales || null,
     tiers: (e.tiers || []).map(x => ({ id: x.id, name: x.name, price: x.price_cents / 100, qty: x.qty, left: x.left })) };
@@ -161,12 +161,18 @@ function viewHome(){
   else if (EVENTS_ERR) grid = `<div class="empty">${t("load_err")}<br><button class="btn" style="margin-top:14px;" onclick="EVENTS=null;renderApp();loadEvents();">${t("retry")}</button></div>`;
   else { const list = filteredEvents(); grid = list.length ? list.map(eventCard).join("") : `<div class="empty">${t("no_results")}</div>`; }
   const list = EVENTS ? filteredEvents() : [];
+  const featured = (EVENTS && !EVENTS_ERR && !homeState.q) ? EVENTS.filter(ev => ev.featured) : [];
+  const featuredHtml = featured.length ? `
+  <section id="featured" style="background:var(--bg);"><div class="wrap">
+    <h2>${t("featured_title")}</h2>
+    <div class="grid">${featured.map(eventCard).join("")}</div>
+  </div></section>` : "";
   return `
   <div class="hero"><div class="wrap">
     <h1>${t("hero_title")}</h1><p>${t("hero_sub")}</p>
     <form class="search" id="searchForm"><input id="searchInput" type="text" value="${esc(homeState.q)}" data-i18n-ph="search_ph" placeholder="${t("search_ph")}" aria-label="Search"><button class="btn" type="submit">${t("search_btn")}</button></form>
     <div class="cats">${chips}</div>
-  </div></div>
+  </div></div>${featuredHtml}
   <section id="events"><div class="wrap">
     <h2>${homeState.q && EVENTS ? `${t("search_for")} “${esc(homeState.q)}” — ${list.length} ${t("results")}` : t("upcoming")}</h2>
     <p class="sub">${t("upcoming_sub")}</p>
