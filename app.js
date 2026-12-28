@@ -635,6 +635,7 @@ let CONTACT_SENT = false;
 function viewContact(){
   const user = me();
   return `<div class="page"><div class="wrap" style="max-width:640px;"><h2>${t("ct_title")}</h2><p class="sub">${t("ct_sub")}</p>
+  <p class="sub" style="margin-top:-14px;">${t("ct_direct")} <a href="mailto:tixaliofficial@gmail.com" style="color:var(--orange);font-weight:700;">tixaliofficial@gmail.com</a></p>
   <div class="panel">
     ${CONTACT_SENT ? `<div class="okmsg" style="display:block;">${t("ct_ok")}</div>` : ""}
     <div class="err" id="ctErr"></div>
