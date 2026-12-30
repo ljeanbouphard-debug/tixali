@@ -375,7 +375,7 @@ async function payNow(){
     } else if (d.url) { location.href = d.url; }
   } catch (e) {
     btn.disabled = false; btn.textContent = t("co_pay") + " — " + money(c.total);
-    coError(e.status === 503 && !e.code ? t("pay_soon") : errText(e));
+    coError(e.status === 503 && !e.code ? t("err_unavailable") : errText(e));
   }
 }
 
@@ -593,7 +593,7 @@ async function loadOrganizer(){
 }
 async function connectStripe(){
   try { const d = await api("/api/stripe/connect", { method: "POST", body: {} }); if (d.url) location.href = d.url; }
-  catch (e) { const el = document.getElementById("stripeErr"); if (el){ el.textContent = e.status === 503 && !e.code ? t("pay_soon") : errText(e); el.style.display = "block"; } }
+  catch (e) { const el = document.getElementById("stripeErr"); if (el){ el.textContent = e.status === 503 && !e.code ? t("err_unavailable") : errText(e); el.style.display = "block"; } }
 }
 function tierRowHtml(tier){
   const v = tier || {};
