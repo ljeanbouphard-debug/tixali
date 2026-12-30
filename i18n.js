@@ -2,7 +2,7 @@
 const I18N = {
 en: {
   nav_discover:"Discover Events", nav_how:"How It Works", nav_org:"For Organizers", nav_tickets:"My Tickets", nav_checkin:"Door Check-in", nav_signin:"Sign In", nav_signout:"Sign Out", nav_create:"Create an Event",
-  hero_title:'Discover. Book. <span class="o">Experience.</span>', hero_sub:"Concerts, gospel nights, church events, festivals and conferences — find your next event and get your digital ticket in minutes.",
+  hero_title:'Discover. Book. <span class="o">Experience.</span>', hero_sub:"Concerts, festivals, conferences, church events, parties and more — find your next event and get your digital ticket in minutes.",
   search_ph:"Search events, artists, churches, cities…", search_btn:"Search",
   cat_all:"All", cat_concerts:"Concerts", cat_gospel:"Gospel & Church", cat_festivals:"Festivals", cat_conferences:"Conferences", cat_sports:"Sports", cat_workshops:"Workshops", cat_parties:"Parties",
   featured_title:"Featured Events", upcoming:"Upcoming events", upcoming_sub:"Published by organizers on Tixali — digital tickets with QR codes, one quick scan at the door.",
@@ -11,7 +11,7 @@ en: {
   s1t:"Find your event", s1p:"Browse concerts, church events, festivals and more — by city, date or category.",
   s2t:"Book in minutes", s2p:"Pay securely by card, Apple Pay or Google Pay. Your ticket arrives by email instantly.",
   s3t:"Scan & enter", s3p:"Show your QR code at the door. One scan, one entry — simple and secure.",
-  trust1:"Secure checkout by Stripe", trust2:"Instant email delivery", trust3:"Support in 4 languages", trust4:"Verified organizers",
+  trust1:"Secure checkout by Stripe", trust2:"Instant email delivery", trust3:"Support in 4 languages", trust4:"Stripe-connected organizers",
   org_title:"Selling tickets for your event?", org_text:"Publish your event for free. Tixali takes a simple 5% commission per ticket — you keep 95%. Card processing is passed to the buyer and shown clearly at checkout. No hidden fees, ever.",
   org_cta:"Start selling — it's free", org_big:"95%", org_big_sub:"GOES TO THE ORGANIZER",
   back:"← Back to events", ev_about:"About this event", ev_tickets:"Choose your tickets", ev_qty:"Qty", ev_buy:"Continue to checkout",
@@ -37,7 +37,7 @@ en: {
   signin_needed:"Please sign in (top right) to publish an event — it takes 20 seconds.",
   signin_needed_checkin:"Please sign in (top right) to check in guests at the door — it takes 20 seconds.",
   about_title:"About Tixali",
-  about_body:"Tixali is a simple online ticketing platform for community events like church services, gospel concerts, festivals, conferences, and local gatherings. Organizers can publish events for free and keep 95% of every ticket sold. Buyers get a digital ticket with a QR code, and organizers can check guests in at the door using any phone. Questions? Use the Contact page — a real person reads every message.",
+  about_body:"Tixali is a simple online ticketing platform for all kinds of events: concerts, festivals, conferences, church services, gospel nights, and local gatherings. Organizers can publish events for free and keep 95% of every ticket sold. Buyers get a digital ticket with a QR code, and organizers can check guests in at the door using any phone. Questions? Use the Contact page — a real person reads every message.",
   loading:"Loading…", load_err:"We couldn't reach the server — it may be waking up. Try again in a few seconds.", retry:"Retry",
   pay_soon:"Paid tickets are not open yet — online payment launches very soon. Free events can be booked now.",
   ci_forbidden:"You can only check in tickets for your own events.",
@@ -88,7 +88,7 @@ en: {
 },
 fr: {
   nav_discover:"Découvrir les événements", nav_how:"Comment ça marche", nav_org:"Pour les organisateurs", nav_tickets:"Mes billets", nav_checkin:"Contrôle à l'entrée", nav_signin:"Se connecter", nav_signout:"Se déconnecter", nav_create:"Créer un événement",
-  hero_title:'Découvrez. Réservez. <span class="o">Vivez.</span>', hero_sub:"Concerts, soirées gospel, événements d'église, festivals et conférences — trouvez votre prochain événement et recevez votre billet numérique en quelques minutes.",
+  hero_title:'Découvrez. Réservez. <span class="o">Vivez.</span>', hero_sub:"Concerts, festivals, conférences, événements d'église, fêtes et bien plus — trouvez votre prochain événement et recevez votre billet numérique en quelques minutes.",
   search_ph:"Rechercher un événement, un artiste, une église, une ville…", search_btn:"Rechercher",
   cat_all:"Tous", cat_concerts:"Concerts", cat_gospel:"Gospel & Église", cat_festivals:"Festivals", cat_conferences:"Conférences", cat_sports:"Sports", cat_workshops:"Ateliers", cat_parties:"Soirées",
   featured_title:"Événements à la une", upcoming:"Événements à venir", upcoming_sub:"Publiés par les organisateurs sur Tixali — billets numériques avec QR code, un seul scan à l'entrée.",
@@ -97,7 +97,7 @@ fr: {
   s1t:"Trouvez votre événement", s1p:"Parcourez concerts, événements d'église, festivals et plus — par ville, date ou catégorie.",
   s2t:"Réservez en quelques minutes", s2p:"Payez en toute sécurité par carte, Apple Pay ou Google Pay. Votre billet arrive par e-mail immédiatement.",
   s3t:"Scannez et entrez", s3p:"Montrez votre QR code à l'entrée. Un scan, une entrée — simple et sécurisé.",
-  trust1:"Paiement sécurisé par Stripe", trust2:"Envoi instantané par e-mail", trust3:"Assistance en 4 langues", trust4:"Organisateurs vérifiés",
+  trust1:"Paiement sécurisé par Stripe", trust2:"Envoi instantané par e-mail", trust3:"Assistance en 4 langues", trust4:"Organisateurs connectés à Stripe",
   org_title:"Vous vendez des billets pour votre événement ?", org_text:"Publiez votre événement gratuitement. Tixali prélève une commission simple de 5 % par billet — vous gardez 95 %. Les frais de traitement par carte sont à la charge de l'acheteur et affichés clairement au paiement. Aucun frais caché, jamais.",
   org_cta:"Commencer à vendre — c'est gratuit", org_big:"95 %", org_big_sub:"POUR L'ORGANISATEUR",
   back:"← Retour aux événements", ev_about:"À propos de cet événement", ev_tickets:"Choisissez vos billets", ev_qty:"Qté", ev_buy:"Continuer vers le paiement",
@@ -123,7 +123,7 @@ fr: {
   signin_needed:"Veuillez vous connecter (en haut à droite) pour publier un événement — cela prend 20 secondes.",
   signin_needed_checkin:"Veuillez vous connecter (en haut à droite) pour valider les billets à l'entrée — cela prend 20 secondes.",
   about_title:"À propos de Tixali",
-  about_body:"Tixali est une plateforme de billetterie en ligne simple, pensée pour les événements de communauté : cultes, concerts gospel, festivals, conférences et rassemblements locaux. Les organisateurs publient leurs événements gratuitement et gardent 95 % de chaque billet vendu. Les acheteurs reçoivent un billet numérique avec un code QR, et les organisateurs valident les invités à l'entrée avec n'importe quel téléphone. Une question ? Passez par la page Contact — une vraie personne lit chaque message.",
+  about_body:"Tixali est une plateforme de billetterie en ligne simple, pensée pour tous les types d'événements : concerts, festivals, conférences, cultes, soirées gospel et rassemblements locaux. Les organisateurs publient leurs événements gratuitement et gardent 95 % de chaque billet vendu. Les acheteurs reçoivent un billet numérique avec un code QR, et les organisateurs valident les invités à l'entrée avec n'importe quel téléphone. Une question ? Passez par la page Contact — une vraie personne lit chaque message.",
   loading:"Chargement…", load_err:"Impossible de joindre le serveur — il se réveille peut-être. Réessayez dans quelques secondes.", retry:"Réessayer",
   pay_soon:"Les billets payants ne sont pas encore ouverts — le paiement en ligne arrive très bientôt. Les événements gratuits peuvent être réservés dès maintenant.",
   ci_forbidden:"Vous ne pouvez contrôler que les billets de vos propres événements.",
@@ -174,7 +174,7 @@ fr: {
 },
 ht: {
   nav_discover:"Dekouvri Evènman", nav_how:"Kijan l Mache", nav_org:"Pou Òganizatè", nav_tickets:"Tikè m yo", nav_checkin:"Validasyon nan Pòt la", nav_signin:"Konekte", nav_signout:"Dekonekte", nav_create:"Kreye yon Evènman",
-  hero_title:'Dekouvri. Rezève. <span class="o">Viv li.</span>', hero_sub:"Konsè, sware gospel, evènman legliz, festival ak konferans — jwenn pwochen evènman w epi resevwa tikè dijital ou nan kèk minit.",
+  hero_title:'Dekouvri. Rezève. <span class="o">Viv li.</span>', hero_sub:"Konsè, festival, konferans, sèvis legliz, fèt ak plis toujou — jwenn pwochen evènman ou epi resevwa tikè dijital ou nan kèk minit.",
   search_ph:"Chèche evènman, atis, legliz, vil…", search_btn:"Chèche",
   cat_all:"Tout", cat_concerts:"Konsè", cat_gospel:"Gospel ak Legliz", cat_festivals:"Festival", cat_conferences:"Konferans", cat_sports:"Espò", cat_workshops:"Atelye", cat_parties:"Fèt",
   featured_title:"Evènman an vedèt", upcoming:"Evènman k ap vini", upcoming_sub:"Òganizatè yo pibliye yo sou Tixali — tikè dijital ak kòd QR, yon sèl eskanè nan pòt la.",
@@ -183,7 +183,7 @@ ht: {
   s1t:"Jwenn evènman w", s1p:"Navige konsè, evènman legliz, festival ak lòt ankò — pa vil, pa dat, pa kategori.",
   s2t:"Rezève nan kèk minit", s2p:"Peye an sekirite ak kat, Apple Pay oswa Google Pay. Tikè w rive pa imèl touswit.",
   s3t:"Eskane epi antre", s3p:"Montre kòd QR ou nan pòt la. Yon eskanè, yon antre — senp epi an sekirite.",
-  trust1:"Peman an sekirite ak Stripe", trust2:"Tikè a rive pa imèl touswit", trust3:"Sipò nan 4 lang", trust4:"Òganizatè verifye",
+  trust1:"Peman an sekirite ak Stripe", trust2:"Tikè a rive pa imèl touswit", trust3:"Sipò nan 4 lang", trust4:"Òganizatè ki konekte ak Stripe",
   org_title:"W ap vann tikè pou evènman w?", org_text:"Pibliye evènman w gratis. Tixali pran yon komisyon senp 5% sou chak tikè — ou kenbe 95%. Frè tretman kat la pase bay achtè a epi li parèt klè nan kesye a. Pa gen frè kache, janm.",
   org_cta:"Kòmanse vann — se gratis", org_big:"95%", org_big_sub:"ALE POU ÒGANIZATÈ A",
   back:"← Retounen nan evènman yo", ev_about:"Konsènan evènman an", ev_tickets:"Chwazi tikè w yo", ev_qty:"Kant.", ev_buy:"Kontinye nan peman",
@@ -209,7 +209,7 @@ ht: {
   signin_needed:"Tanpri konekte (anlè a dwat) pou w pibliye yon evènman — sa pran 20 segonn.",
   signin_needed_checkin:"Tanpri konekte (anlè a dwat) pou w valide tikè nan pòt la — sa pran 20 segonn.",
   about_title:"A pwopo de Tixali",
-  about_body:"Tixali se yon platfòm tikè sou entènèt ki senp, ki fèt pou evènman kominote: sèvis legliz, konsè gospel, festival, konferans ak rasanbleman lokal. Òganizatè yo pibliye evènman yo gratis epi yo kenbe 95% sou chak tikè yo vann. Achtè yo resevwa yon tikè dijital ak yon kòd QR, epi òganizatè yo ka valide envite yo nan pòt la ak nenpòt telefòn. Ou gen yon kesyon? Pase nan paj Kontak la — se yon vrè moun k ap li chak mesaj.",
+  about_body:"Tixali se yon platfòm tikè anliy ki senp, pou tout kalite evènman: konsè, festival, konferans, sèvis legliz, sware gospel ak rasanbleman lokal. Òganizatè yo pibliye evènman yo gratis epi yo kenbe 95% sou chak tikè yo vann. Achtè yo resevwa yon tikè dijital ak yon kòd QR, epi òganizatè yo ka valide envite yo nan pòt la ak nenpòt telefòn. Ou gen yon kesyon? Pase nan paj Kontak la — se yon vrè moun k ap li chak mesaj.",
   loading:"N ap chaje…", load_err:"Nou pa t ka jwenn sèvè a — li ka ap reveye. Eseye ankò nan kèk segonn.", retry:"Eseye ankò",
   pay_soon:"Tikè peye yo poko louvri — peman sou entènèt ap vini trè byento. Evènman gratis yo ka rezève kounye a.",
   ci_forbidden:"Ou ka kontwole tikè pwòp evènman w yo sèlman.",
@@ -260,7 +260,7 @@ ht: {
 },
 es: {
   nav_discover:"Descubrir eventos", nav_how:"Cómo funciona", nav_org:"Para organizadores", nav_tickets:"Mis boletos", nav_checkin:"Control en puerta", nav_signin:"Iniciar sesión", nav_signout:"Cerrar sesión", nav_create:"Crear un evento",
-  hero_title:'Descubre. Reserva. <span class="o">Vívelo.</span>', hero_sub:"Conciertos, noches de gospel, eventos de iglesia, festivales y conferencias: encuentra tu próximo evento y recibe tu boleto digital en minutos.",
+  hero_title:'Descubre. Reserva. <span class="o">Vívelo.</span>', hero_sub:"Conciertos, festivales, conferencias, eventos de iglesia, fiestas y mucho más: encuentra tu próximo evento y recibe tu boleto digital en minutos.",
   search_ph:"Busca eventos, artistas, iglesias, ciudades…", search_btn:"Buscar",
   cat_all:"Todos", cat_concerts:"Conciertos", cat_gospel:"Gospel e Iglesia", cat_festivals:"Festivales", cat_conferences:"Conferencias", cat_sports:"Deportes", cat_workshops:"Talleres", cat_parties:"Fiestas",
   featured_title:"Eventos destacados", upcoming:"Próximos eventos", upcoming_sub:"Publicados por organizadores en Tixali: boletos digitales con código QR, un solo escaneo en la puerta.",
@@ -269,7 +269,7 @@ es: {
   s1t:"Encuentra tu evento", s1p:"Explora conciertos, eventos de iglesia, festivales y más, por ciudad, fecha o categoría.",
   s2t:"Reserva en minutos", s2p:"Paga de forma segura con tarjeta, Apple Pay o Google Pay. Tu boleto llega por correo al instante.",
   s3t:"Escanea y entra", s3p:"Muestra tu código QR en la puerta. Un escaneo, una entrada: simple y seguro.",
-  trust1:"Pago seguro con Stripe", trust2:"Entrega instantánea por correo", trust3:"Soporte en 4 idiomas", trust4:"Organizadores verificados",
+  trust1:"Pago seguro con Stripe", trust2:"Entrega instantánea por correo", trust3:"Soporte en 4 idiomas", trust4:"Organizadores conectados con Stripe",
   org_title:"¿Vendes boletos para tu evento?", org_text:"Publica tu evento gratis. Tixali cobra una comisión simple del 5 % por boleto: tú te quedas con el 95 %. El procesamiento de la tarjeta lo paga el comprador y se muestra con claridad al pagar. Sin cargos ocultos, nunca.",
   org_cta:"Empieza a vender — es gratis", org_big:"95 %", org_big_sub:"PARA EL ORGANIZADOR",
   back:"← Volver a los eventos", ev_about:"Sobre este evento", ev_tickets:"Elige tus boletos", ev_qty:"Cant.", ev_buy:"Continuar al pago",
@@ -295,7 +295,7 @@ es: {
   signin_needed:"Inicia sesión (arriba a la derecha) para publicar un evento: toma 20 segundos.",
   signin_needed_checkin:"Inicia sesión (arriba a la derecha) para validar los boletos en la puerta: toma 20 segundos.",
   about_title:"Acerca de Tixali",
-  about_body:"Tixali es una plataforma sencilla de boletos en línea para eventos de la comunidad: servicios religiosos, conciertos góspel, festivales, conferencias y reuniones locales. Los organizadores publican sus eventos gratis y se quedan con el 95% de cada boleto vendido. Los compradores reciben un boleto digital con un código QR, y los organizadores pueden registrar a los invitados en la puerta con cualquier teléfono. ¿Preguntas? Usa la página de Contacto: una persona real lee cada mensaje.",
+  about_body:"Tixali es una plataforma sencilla de boletos en línea para todo tipo de eventos: conciertos, festivales, conferencias, servicios religiosos, noches de góspel y reuniones locales. Los organizadores publican sus eventos gratis y se quedan con el 95% de cada boleto vendido. Los compradores reciben un boleto digital con un código QR, y los organizadores pueden registrar a los invitados en la puerta con cualquier teléfono. ¿Preguntas? Usa la página de Contacto: una persona real lee cada mensaje.",
   loading:"Cargando…", load_err:"No pudimos contactar el servidor: puede estar despertando. Inténtalo de nuevo en unos segundos.", retry:"Reintentar",
   pay_soon:"Los boletos pagos aún no están abiertos: el pago en línea llegará muy pronto. Los eventos gratuitos ya se pueden reservar.",
   ci_forbidden:"Solo puedes controlar los boletos de tus propios eventos.",
@@ -346,6 +346,10 @@ es: {
 }
 };
 const LOCALES = { en:"en-US", fr:"fr-FR", ht:"fr-FR", es:"es-ES" };
+/* Haitian Creole date names — formatted manually in fmtDate because many
+   browsers ship no "ht" ICU data and silently fall back to French/English. */
+const HT_DAYS = ["dim.", "len.", "mad.", "mèk.", "jed.", "van.", "sam."];
+const HT_MONTHS = ["janv.", "fev.", "mas", "avr.", "me", "jen", "jiyè", "out", "sept.", "okt.", "nov.", "des."];
 let LANG = localStorage.getItem("tixali_lang") || "en";
 if (!I18N[LANG]) LANG = "en";
 function t(key){ return (I18N[LANG] && I18N[LANG][key]) || I18N.en[key] || key; }

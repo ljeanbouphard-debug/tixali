@@ -77,7 +77,9 @@ async function loadEvents() {
   if (VIEW === "home" || VIEW === "event") renderApp();
 }
 function money(n){ return "$" + Number(n).toFixed(2); }
-function fmtDate(iso){ try { return new Intl.DateTimeFormat(LOCALES[LANG], { weekday:"short", year:"numeric", month:"short", day:"numeric" }).format(new Date(iso + "T12:00:00")); } catch(e){ return iso; } }
+function fmtDate(iso){
+  if (LANG === "ht") { const d = new Date(iso + "T12:00:00"); if (!isNaN(d)) return `${HT_DAYS[d.getDay()]}, ${d.getDate()} ${HT_MONTHS[d.getMonth()]} ${d.getFullYear()}`; return iso; }
+  try { return new Intl.DateTimeFormat(LOCALES[LANG], { weekday:"short", year:"numeric", month:"short", day:"numeric" }).format(new Date(iso + "T12:00:00")); } catch(e){ return iso; } }
 function fmtTime(hm){ const [h,m] = String(hm).split(":").map(Number); try { return new Intl.DateTimeFormat(LOCALES[LANG], { hour:"numeric", minute:"2-digit" }).format(new Date(2027,0,1,h,m)); } catch(e){ return hm; } }
 function catName(c){ return t("cat_" + c); }
 function esc(s){ return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
