@@ -101,6 +101,7 @@ function go(view, anchor){
   else window.scrollTo({ top:0 });
   document.getElementById("navLinks").classList.remove("open");
 }
+function goCat(c){ homeState.cat = c; go("home", "events"); }
 function openEvent(id){ VIEW = "event"; VIEW_ARG = id; selState = {}; renderApp(); window.scrollTo({ top:0 }); }
 function renderApp(){
   stopScan();
@@ -160,7 +161,7 @@ function viewHome(){
   let grid;
   if (EVENTS === null) grid = `<div class="empty">${t("loading")}</div>`;
   else if (EVENTS_ERR) grid = `<div class="empty">${t("load_err")}<br><button class="btn" style="margin-top:14px;" onclick="EVENTS=null;renderApp();loadEvents();">${t("retry")}</button></div>`;
-  else { const list = filteredEvents(); grid = list.length ? list.map(eventCard).join("") : `<div class="empty">${t("no_results")}</div>`; }
+  else { const list = filteredEvents(); grid = list.length ? list.map(eventCard).join("") : `<div class="empty">${!homeState.q.trim() && EVENTS.length === 0 ? t("no_events_yet") : t("no_results")}</div>`; }
   const list = EVENTS ? filteredEvents() : [];
   const featured = (EVENTS && !EVENTS_ERR && !homeState.q) ? EVENTS.filter(ev => ev.featured) : [];
   const featuredHtml = featured.length ? `
